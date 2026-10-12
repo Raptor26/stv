@@ -218,12 +218,14 @@ class mavlink_v2_sender
         }
 
         // Отправитель обязан знать CRC_EXTRA для передаваемого msgid.
-        if(!TCrcExtraProvider::crc_extra_for(route.msgid).has_value())
+        const auto crc_extra = TCrcExtraProvider::crc_extra_for(route.msgid);
+        if(!crc_extra.has_value())
         {
             return false;
         }
 
-        route_ = route;
+        route_     = route;
+        crc_extra_ = *crc_extra;
         return true;
     }
 
@@ -287,9 +289,8 @@ class mavlink_v2_sender
                       " little-endian platform");
 
         // Гарантируется проверками на уровне request(): apply_setup()
-        // отклоняет msgid, для которого провайдеру неизвестен CRC_EXTRA.
-        const auto crc_extra = TCrcExtraProvider::crc_extra_for(route_.msgid);
-        assert(crc_extra.has_value());
+        // отклоняет msgid, для которого провайдеру неизвестен CRC_EXTRA,
+        // и сохраняет байт в crc_extra_.
 
         // Данные для CRC начинаются с байта len (сразу после 0xFD) и
         // заканчиваются перед CRC.
@@ -297,7 +298,7 @@ class mavlink_v2_sender
         auto       computed_crc = stv::crc16_x25(
             data_for_crc.data(), data_for_crc.size_bytes() - trailer_size());
         computed_crc =
-            stv::crc16_x25_accumulate(computed_crc, std::byte{*crc_extra});
+            stv::crc16_x25_accumulate(computed_crc, std::byte{crc_extra_});
 
         std::memcpy(dst, &computed_crc, sizeof(computed_crc));
     }
@@ -308,6 +309,10 @@ class mavlink_v2_sender
 
     /// @brief Параметры маршрутизации текущего сообщения (msgid).
     route_t route_{};
+
+    /// @brief Байт CRC_EXTRA для route_.msgid, полученный от провайдера
+    /// при успешном apply_setup().
+    std::uint8_t crc_extra_{};
 };
 
 } // namespace stv
