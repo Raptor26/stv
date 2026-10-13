@@ -24,25 +24,22 @@ concept runable_concept = requires(TBase base) {
 ///
 /// TBase Тип данных который нужно проверить на наличие необходимого API.
 template<typename TBase>
-concept filterable_concept =
-    requires(TBase base, typename TBase::setup_type setup) {
-        typename TBase::value_type;
-        typename TBase::setup_type;
-        typename TBase::container_type;
+concept filterable_concept = requires(TBase base, TBase::setup_type setup) {
+    typename TBase::value_type;
+    typename TBase::setup_type;
+    typename TBase::container_type;
 
-        { base.setup(setup) };
-        { base.reset() };
-        { base.get_setup() };
-        { base.get_default_setup() };
-    };
+    { base.setup(setup) };
+    { base.reset() };
+    { base.get_setup() };
+    { base.get_default_setup() };
+};
 
 /// @brief TBase должен предоставлять псевдоним TBase::container_type для того
 /// чтобы в базовый класс TBase передать указатели на выделенную область памяти.
 template<typename TBase>
-concept sizeable_container_concept =
-    requires(TBase base, typename TBase::setup_type setup) {
-        typename TBase::container_type;
-    };
+concept sizeable_container_concept = requires(
+    TBase base, TBase::setup_type setup) { typename TBase::container_type; };
 
 /// @brief Проверяет, является ли тип TMutex типом, поддерживающим вызов в
 /// контексте прерывания.
@@ -63,7 +60,7 @@ concept is_mutex_concept = requires(TMutex &mutex) {
 /// serial_message_buffer для отправки готовых сообщений.
 template<typename TQueue>
 concept serial_queue_concept =
-    requires(TQueue queue, typename TQueue::value_type value) {
+    requires(TQueue queue, TQueue::value_type value) {
         typename TQueue::value_type;
 
         { queue.full() } -> std::convertible_to<bool>;
