@@ -94,7 +94,7 @@
 ///     прерывания аппаратного таймера, а timer.run() — из главного цикла.
 ///     Реализацию led_api необходимо адаптировать под конкретный порт GPIO.
 ///
-///     См. board/v1_0/board_status_led.hpp и board_status_led.cpp для
+///     См. board/v1_x/board_status_led.hpp и board_status_led.cpp для
 ///     примера интеграции в реальный проект на микроконтроллере.
 
 #ifndef STATUS_LED_HPP
