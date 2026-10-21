@@ -100,6 +100,29 @@
 ///     };
 ///     ```
 ///
+///     Array initialization with identical filters (e.g. for 3 axes):
+///     ```cpp
+///     #include "moving_average.hpp"
+///     #include <array>
+///
+///     constexpr std::uint16_t moving_average_max_window_width{20U};
+///     using moving_average_setup_type =
+///         moving_average_setup<float>;
+///     using moving_average_type =
+///         moving_average<moving_average_base<moving_average_setup_type>,
+///                        moving_average_max_window_width>;
+///
+///     // Each filter is created with the same setup parameters, including
+///     // types with no default constructor.
+///     std::array<moving_average_type, 3U> moving_average_ = [] {
+///         const auto make_filter = [] {
+///             return moving_average_type{moving_average_setup_type{
+///                 .window_width = moving_average_max_window_width}};
+///         };
+///         return std::array{make_filter(), make_filter(), make_filter()};
+///     }();
+///     ```
+///
 ///     See test cases in the test suite for comprehensive usage examples and
 ///     validation tests.
 
@@ -163,18 +186,14 @@ class moving_average_setup
     /// @return true, если параметры равны, иначе false.
     auto operator==(
         const moving_average_setup &other) const -> bool
-    {
-        return (this->window_width == other.window_width);
-    }
+    { return (this->window_width == other.window_width); }
 
     /// @brief Оператор сравнения на неравенство.
     /// @param[in] other Другой объект параметров.
     /// @return true, если параметры не равны, иначе false.
     auto operator!=(
         const moving_average_setup &other) const -> bool
-    {
-        return !(*this == other);
-    }
+    { return !(*this == other); }
 
     /// @brief Возвращает true если window_width находится в допустимом
     /// диапазоне.
@@ -350,9 +369,7 @@ class moving_average_base
     ///
     /// @return Значения по умолчанию для параметров фильтра.
     [[nodiscard]] auto get_default_setup() const noexcept -> setup_type
-    {
-        return setup_default_;
-    }
+    { return setup_default_; }
 
     /// @brief Получить фактические параметры настройки фильтра.
     [[nodiscard]] auto get_setup(
