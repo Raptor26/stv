@@ -7,107 +7,135 @@
 /// NAME
 ///     stv::status_led
 ///
+/// SYNOPSIS
+///     status_led<TSetup>
+///     status_led_setup<TRuntime, TMutexOrPtr>
+///     status_led_state
+///     led_api
+///     led_default_api
+///
 /// DESCRIPTION
-///     status_led.hpp предоставляет класс для управления светодиодом
-///     состояния устройства с использованием программного таймера обратного
-///     вызова. Библиотека включает следующие основные компоненты:
-///     - led_api: абстрактный интерфейс низкоуровневого управления
-///       светодиодом (включение, выключение, переключение).
-///     - status_led_api: абстрактный интерфейс для установки и получения
-///       режима индикации.
-///     - status_led_states: перечисление режимов работы:
-///         - kError:   частое мигание (100 мс), сигнал ошибки;
-///         - kNormal:  редкое мигание (1000 мс), нормальный режим;
-///         - kFast:    мигание с периодом 300 мс;
-///         - kDisable: светодиод выключен.
-///     - status_led_init<TCallbackTimer>: структура инициализации,
-///       связывающая таймер обратного вызова и реализацию led_api.
-///     - status_led<TInit>: шаблонный класс, реализующий заданный режим
-///       мигания через регистрацию делегатов в таймере.
+///     status_led управляет одним светодиодом состояния устройства через
+///     абстракцию led_api. Реализует конечный автомат индикации с
+///     поддержкой следующих состояний:
+///     - enabled:  светодиод включен постоянно;
+///     - disabled: светодиод выключен постоянно;
+///     - normal:   мигает с периодом 1000 мс (скважность 50 %);
+///     - error:    мигает с периодом 100 мс (скважность 50 %);
+///     - blinker:  одиночная вспышка 50 мс каждые 950 мс (паттерн
+///                 проблескового маячка гражданской авиации).
 ///
-///     Класс status_led наследуется от status_led_api и запрещает
-///     копирование и перемещение. Для корректной работы требуется действующий
-///     объект callback_timer и реализация led_api, переданные через
-///     status_led_init. Проверить корректность инициализации можно с
-///     помощью operator bool().
+///     Мигание реализовано парой deadline-таймеров (duty/period) на
+///     монотонном счетчике stv::runtime: таймер duty задает время
+///     включенного состояния, таймер period — полный период цикла.
 ///
-///     Метод set_mode(status_led_states) изменяет режим индикации,
-///     возвращает true при успешном переключении. Метод get_mode()
-///     возвращает текущий активный режим.
+///     Переключение состояний выполняется через set_state(). Метод run()
+///     должен вызываться периодически (обычно 50-100 мс) из главного цикла
+///     или callback-таймера для обновления состояния светодиода.
 ///
-///     Все реализации не являются потокобезопасными. Одновременный доступ
-///     из нескольких потоков или контекстов прерываний требует внешней
-///     синхронизации.
+/// CONSTRUCTOR
+///     status_led(const status_led_setup &setup)
+///         Конструирует контроллер. При nullptr указателе на светодиод
+///         используется внутренняя заглушка led_default_api. Корректно
+///         инициализированный экземпляр сразу входит в состояние normal.
+///
+/// OPERATOR
+///     explicit operator bool() const
+///         Возвращает true, если передан реальный светодиод (не заглушка)
+///         и оба deadline-таймера валидны (runtime ненулевой).
+///
+/// METHODS
+///     void set_state(status_led_state state)
+///         Переключает режим индикации. Повторная установка того же
+///         состояния — no-op без сброса фазы мигания. Значение вне
+///         допустимого диапазона игнорируется (assert в отладочной сборке).
+///
+///     [[nodiscard]] auto get_state() const -> status_led_state
+///         Возвращает текущий режим индикации.
+///
+///     void run()
+///         Обновляет состояние светодиода в соответствии с текущим
+///         режимом. Должен вызываться периодически.
 ///
 /// EXAMPLE
-///     Пример использования:
 ///     ```cpp
+///     #include <stv/runtime.hpp>
 ///     #include <stv/status_led.hpp>
-///     #include <stv/callback_timer.hpp>
-///     #include <chrono>
 ///
-///     // Реализация интерфейса светодиода.
+///     // Собственная реализация управления светодиодом.
+///     // Время жизни экземпляра должно превышать время жизни
+///     // status_led.
 ///     class my_led : public stv::led_api {
 ///       public:
-///         void enable() const override { /* включить светодиод */ }
-///         void disable() const override { /* выключить светодиод */ }
-///         void toggle() const override { /* переключить светодиод */ }
+///         void enable() const override  { /* Включить GPIO */ }
+///         void disable() const override { /* Выключить GPIO */ }
+///         void toggle() const override  { /* Инвертировать GPIO */ }
 ///     };
 ///
 ///     int main() {
-///         using namespace stv;
-///
-///         // Таймер обратного вызова с периодом 1 мс.
-///         callback_timer<10> timer{std::chrono::microseconds(1000)};
+///         using runtime_type = stv::runtime<
+///             stv::runtime_setup<stv::runtime_counter_type>>;
 ///
 ///         my_led led;
-///         status_led_init<callback_timer<10>> init{
-///             .callback_timer = &timer,
-///             .led = &led,
-///         };
+///         runtime_type runtime{
+///             stv::runtime_setup<stv::runtime_counter_type>{
+///                 .increment_period = stv::runtime_counter_type{1ms}}};
 ///
-///         // Создание контроллера светодиода состояния.
-///         status_led<decltype(init)> status_led_controller(init);
+///         stv::status_led_setup<runtime_type> setup;
+///         setup.led     = &led;
+///         setup.runtime = &runtime;
 ///
-///         if (!status_led_controller) {
-///             // Ошибка инициализации: проверьте указатели.
-///             return -1;
+///         stv::status_led blinker{setup};
+///         assert(blinker);
+///
+///         blinker.set_state(stv::status_led_state::normal);
+///
+///         while (true) {
+///             // Достаточно вызывать с периодом 50-100 мс.
+///             blinker.run();
 ///         }
-///
-///         // Установка режима нормальной работы.
-///         status_led_controller.set_mode(status_led_states::kNormal);
-///
-///         // Имитация главного цикла с вызовом таймера.
-///         for (int i = 0; i < 100; ++i) {
-///             timer.give_notify();
-///             timer.run();
-///             // Задержка, соответствующая периоду таймера.
-///         }
-///
-///         // Переключение в режим ошибки.
-///         status_led_controller.set_mode(status_led_states::kError);
 ///
 ///         return 0;
 ///     }
 ///     ```
-///     В рабочем приложении метод timer.give_notify() обычно вызывается из
-///     прерывания аппаратного таймера, а timer.run() — из главного цикла.
-///     Реализацию led_api необходимо адаптировать под конкретный порт GPIO.
 ///
-///     См. board/v1_0/board_status_led.hpp и board_status_led.cpp для
-///     примера интеграции в реальный проект на микроконтроллере.
+///     См. test_status_led.cpp для автоматизированных тестов.
+///
+/// NOTES
+///     По умолчанию реализация не является потокобезопасной. Для защиты
+///     конкурентного доступа можно передать тип мьютекса вторым шаблонным
+///     параметром status_led_setup (встроенная синхронизация), либо указатель
+///     на мьютекс — тогда используется внешняя синхронизация. Операции
+///     чтения/изменения состояния (set_state()/get_state()) и перезапуск
+///     цикла мигания защищены блокировкой stv::lock_guard. Мьютекс должен
+///     допускать вложенный захват (stv::critical, std::recursive_mutex),
+///     если тот же мьютекс используется и для синхронизации runtime: чтение
+///     счетчика времени выполняется из методов status_led. Deadline-таймеры
+///     внутри класса создаются без собственной синхронизации.
+///
+/// SEE ALSO
+///     stv::deadline_timer, stv::runtime, karavan::tablet_blinker
 
 #ifndef STATUS_LED_HPP
 #define STATUS_LED_HPP
 
-#include "chrono"
-#include "etl/callback_timer_atomic.h"
+#include "stv/deadline_timer.hpp"
+#include "stv/mutex_guard.hpp"
+#include "stv/runtime.hpp"
 #include "stv/utils.hpp"
-#include "utils.hpp"
+#include <algorithm>
 #include <array>
+#include <cassert>
+#include <chrono>
+#include <concepts>
+#include <functional>
+#include <type_traits>
+#include <variant>
 
 namespace stv {
 
+/// @brief Абстрактный интерфейс низкоуровневого управления светодиодом
+/// (включение, выключение, переключение).
 class led_api: public stv::non_movable_non_copyable
 {
   public:
@@ -121,185 +149,508 @@ class led_api: public stv::non_movable_non_copyable
     led_api() = default;
 };
 
-enum class status_led_states {
-    kError = 0,
-
-    kNormal,
-
-    kFast,
-
-    kDisable,
-
-    kMaxNumber,
-};
-
-struct status_led_api: public stv::non_movable_non_copyable {
-    virtual ~status_led_api() = default;
-
-    virtual auto set_mode(status_led_states new_blink_mode) -> bool = 0;
-
-    [[nodiscard]] virtual auto get_mode() const -> status_led_states = 0;
-
-  protected:
-    status_led_api() = default;
-};
-
-template<typename TCallbackTimer>
-struct status_led_init {
-    using callback_timer_type       = TCallbackTimer;
-    using callback_timer_count_type = typename TCallbackTimer::count_type;
-
-    callback_timer_type *callback_timer{nullptr};
-    led_api             *led{nullptr};
-};
-
-template<typename TInit>
-class status_led: public status_led_api
+/// @brief Реализация заглушки (Null Object) для led_api.
+/// @details
+/// Используется, когда пользователь не предоставил реальный указатель на
+/// интерфейс светодиода. Все методы — no-op, что позволяет избежать
+/// проверок на nullptr внутри status_led.
+class led_default_api final: public led_api
 {
   public:
-    using init_type           = TInit;
-    using callback_timer_type = typename init_type::callback_timer_type;
-    using callback_timer_count_type =
-        typename init_type::callback_timer_count_type;
+    void enable() const override {}
 
-  private:
-    callback_timer_type *callback_timer_;
+    void disable() const override {}
 
-    led_api             *led_{nullptr};
+    void toggle() const override {}
+};
 
-    /// @brief Счетчик вызовов для имитации работы проблескового маяка.
-    std::size_t          led_cnt_{0};
+/// @brief Режимы световой индикации светодиода состояния.
+enum class status_led_state {
+    /// @brief Светодиод включен постоянно.
+    enabled,
 
-    etl::timer::id::type id_{etl::timer::id::NO_TIMER};
+    /// @brief Светодиод выключен постоянно.
+    disabled,
 
-    /// @brief Счетчик вызовов, по истечение которого необходимо перейти из
-    /// режима kLowBatt в kNormal.
-    std::size_t       low_bat_to_normal_cnt_{0};
+    /// @brief Мигание с периодом 1000 мс (скважность 50 %): нормальный
+    /// режим работы устройства.
+    normal,
 
-    status_led_states current_blink_mode_{status_led_states::kMaxNumber};
+    /// @brief Мигание с периодом 100 мс (скважность 50 %): индикация
+    /// ошибки.
+    error,
+
+    /// @brief Одиночная вспышка 50 мс каждые 950 мс: паттерн
+    /// проблескового маячка гражданской авиации.
+    blinker,
+
+    /// @brief Поле-граница, должно быть последним в перечислении.
+    /// @details
+    /// Используется для проверки допустимости значения в set_state() и для
+    /// определения размера таблицы обработчиков состояний внутри
+    /// status_led.
+    max,
+};
+
+/// @brief Структура инициализации для конструктора класса status_led.
+/// @tparam TRuntime Тип runtime, предоставляющий монотонный счетчик времени.
+/// @tparam TMutexOrPtr Тип мьютекса для синхронизации. По умолчанию
+/// stv::empty_mutex (без синхронизации).
+/// @details
+/// Содержит указатели на внешние зависимости: интерфейс светодиода и
+/// runtime. Если передан указатель на мьютекс, используется внешняя
+/// синхронизация; иначе мьютекс встроенный или отсутствует.
+template<typename TRuntime, typename TMutexOrPtr = stv::empty_mutex>
+class status_led_setup
+{
+    // Определяем базовый тип мьютекса.
+    using mutex_base_type = std::remove_pointer_t<TMutexOrPtr>;
+
+    // Если передан указатель на мьютекс, то считаем что пользователь хочет
+    // использовать внешний мьютекс.
+    static constexpr bool is_external_mutex = std::is_pointer_v<TMutexOrPtr>;
+
+    // Тип для хранения мьютекса. Либо указатель на мьютекс, либо пустой тип.
+    using mutex_condition_type =
+        std::conditional_t<is_external_mutex, mutex_base_type *,
+                           std::monostate>;
 
   public:
-    explicit status_led(
-        const init_type &init):
-        callback_timer_{init.callback_timer},
-        led_{init.led}
-    {
-        if(*this)
-        {
-            set_mode(status_led_states::kNormal);
-        }
-    }
+    using runtime_type = TRuntime;
+    using value_type   = runtime_type::value_type;
+    using counter_type = value_type;
+    using mutex_type   = TMutexOrPtr;
 
-    ~status_led() override = default;
+    static_assert(std::unsigned_integral<typename value_type::rep>,
+                  "TRuntime must be std::chrono::duration with unsigned rep");
 
-    status_led(const status_led &other) = delete;
-    status_led(status_led &&other)      = delete;
+    /// @brief Указатель на интерфейс светодиода. Если nullptr — используется
+    /// внутренняя заглушка, а operator bool() возвращает false.
+    led_api *led{nullptr};
 
-    auto operator=(const status_led &other) -> status_led & = delete;
-    auto operator=(status_led &&other) -> status_led &      = delete;
+    /// @brief Указатель на runtime с монотонным счетчиком времени.
+    runtime_type *runtime{nullptr};
 
-    /// @brief Проверяет валидность интерфейсов управления индикацией и
-    /// периодами переключения.
-    /// @note Настоятельно рекомендуется вызвать данный оператор после
-    /// инициализации объекта чтобы убедиться в корректности инициализации
-    /// класса.
-    explicit operator bool()
-    {
-        auto is_object_valid{true};
+    /// @brief Указатель на внешний мьютекс или std::monostate.
+    mutex_condition_type mutex{};
+};
 
-        if(!callback_timer_)
-        {
-            is_object_valid = false;
-        }
+/// @brief Контроллер светодиода состояния устройства.
+/// @tparam TSetup Тип конфигурации, обычно status_led_setup<TRuntime,
+/// TMutex>.
+/// @details
+/// Управляет одним светодиодом через абстракцию led_api. Реализует конечный
+/// автомат индикации, где каждому состоянию status_led_state соответствует
+/// свой паттерн мигания.
+///
+/// Для корректной работы необходимо периодически вызывать метод run() из
+/// главного цикла или callback-таймера (типичный период 50-100 мс).
+///
+/// Поддерживает многопоточную среду: при использовании мьютекса публичные
+/// методы защищены блокировкой stv::lock_guard.
+template<typename TSetup>
+class status_led: public stv::non_movable_non_copyable
+{
+    using setup_type   = TSetup;
+    using runtime_type = typename setup_type::runtime_type;
+    using counter_type = typename setup_type::counter_type;
+    using mutex_type   = typename setup_type::mutex_type;
 
-        if(!led_)
-        {
-            is_object_valid = false;
-        }
+    /// @brief Тип указателя на метод-обработчик состояния индикации.
+    using state_handler_t = void (status_led::*)();
 
-        return is_object_valid;
-    }
+    /// @brief Количество состояний индикации.
+    static constexpr std::size_t k_states_count =
+        static_cast<std::size_t>(status_led_state::max);
 
-    /// @brief Установка режима работы световой индикации.
-    /// @warning Не вызывайте данный метод из делегатов:
-    /// - Error()
-    /// - FatalError()
-    /// - WaitTimedFuse()
-    /// - LowBat()
-    /// - CriticalBattVoltage()
-    /// - Normal()
-    /// @param[in] new_blink_mode Режим работы световой индикации.
-    /// @return true - если установлен новый режим световой индикации.
-    auto set_mode(
-        status_led_states new_blink_mode) -> bool override
-    {
-        auto is_new_mode_set{false};
+    /// @brief Пара обработчиков одного состояния индикации.
+    struct state_dispatch_entry {
+        /// @brief Обработчик входа в состояние: настраивает таймеры и
+        /// начальное состояние светодиода.
+        state_handler_t set_state;
 
-        if((new_blink_mode < status_led_states::kMaxNumber)
-           && (new_blink_mode != current_blink_mode_))
-        {
-            // Отключение световой индикации.
-            disable();
-
-            // Обнуление счетчика индикаций.
-            low_bat_to_normal_cnt_ = 0U;
-
-            if(callback_timer_->unregister_timer(id_))
-            {
-                id_ = etl::timer::id::NO_TIMER;
-            }
-            const auto index = static_cast<std::size_t>(new_blink_mode);
-            id_              = callback_timer_->register_timer(
-                delegates_[index].delegate, delegates_[index].period.count(),
-                delegates_[index].is_continuous);
-            assert(id_ != etl::timer::id::NO_TIMER);
-            callback_timer_->start(id_, true);
-
-            is_new_mode_set = true;
-        }
-
-        return is_new_mode_set;
-    }
-
-    [[nodiscard]] auto get_mode() const
-        -> decltype(current_blink_mode_) override
-    { return current_blink_mode_; }
-
-  private:
-    void normal() { led_->toggle(); }
-
-    void disable() { led_->disable(); }
-
-    struct delegate_t {
-        typename callback_timer_type::callback_type
-            delegate;       ///< Delegate function for the operation.
-        callback_timer_count_type period;
-        bool is_continuous; ///< Indicates whether the operation is continuous.
+        /// @brief Обработчик периодического обновления состояния.
+        state_handler_t run_state;
     };
+
+    /// @brief Таблица диспетчеризации состояний индикации с маркерами
+    /// заполнения.
+    /// @details Маркеры позволяют проверить при компиляции, что для каждого
+    /// состояния заданы обе функции-обработчика: значение указателя-на-метод
+    /// нельзя прочитать в константном выражении (не поддерживается GCC),
+    /// поэтому вместо сравнения указателей с nullptr проверяются маркеры
+    /// (см. static_assert после k_dispatch).
+    struct state_dispatch_table {
+        /// @brief Пары обработчиков (вход в состояние и обновление),
+        /// индексированные по значению status_led_state.
+        std::array<state_dispatch_entry, k_states_count> entries;
+
+        /// @brief Маркер заполнения элемента: true — обработчики заданы.
+        std::array<bool, k_states_count> is_entry_assigned;
+    };
+
+    /// @brief Объект-заглушка интерфейса светодиода по умолчанию.
+    inline static led_default_api led_default{};
+
+    led_api                      &led_;
+
+    /// @brief Содержит true, если при вызове конструктора был передан
+    /// ненулевой указатель на интерфейс светодиода.
+    const bool is_led_valid_;
+
+    // #########################################################################
+    // Таймеры
+    // #########################################################################
+
+    using deadline_setup = stv::deadline_timer_setup<runtime_type>;
+
+    /// @brief Таймер скважности: время включенного состояния светодиода.
+    stv::deadline_timer<deadline_setup> duty_;
+
+    /// @brief Таймер полного периода мигания.
+    stv::deadline_timer<deadline_setup> period_;
+
+    /// @brief Значение скважности, используемое текущим мигающим
+    /// состоянием.
+    counter_type current_duty_;
+
+    /// @brief Значение полного периода, используемое текущим мигающим
+    /// состоянием.
+    counter_type current_period_;
+    // -------------------------------------------------------------------------
+
+    status_led_state state_{status_led_state::disabled};
+
+    /// @brief Используется для обеспечения атомарности обновления данных в
+    /// многопоточном приложении.
+    mutable mutex_type mutex_;
 
     // NOLINTBEGIN(*-magic-numbers)
 
-    /// @brief Массив делегатов световой индикации. Каждый элемент массива
-    /// содержит отдельный режим работы световой индикации.
-    /// @warning Элементы массива должны быть расположены согласно перечислению
-    /// "enum State".
-    std::array<delegate_t,
-               static_cast<std::size_t>(status_led_states::kMaxNumber)>
-        delegates_ = {{{callback_timer_type::callback_type::template create<
-                            status_led, &status_led::normal>(*this),
-                        std::chrono::milliseconds{100}, true},
-                       {callback_timer_type::callback_type::template create<
-                            status_led, &status_led::normal>(*this),
-                        std::chrono::seconds{1}, true},
-                       {callback_timer_type::callback_type::template create<
-                            status_led, &status_led::normal>(*this),
-                        std::chrono::milliseconds{300}, true},
-                       {callback_timer_type::callback_type::template create<
-                            status_led, &status_led::disable>(*this),
-                        std::chrono::milliseconds{100}, false}}};
-};
+    /// @brief Скважность и период состояния normal.
+    static constexpr counter_type normal_duty{std::chrono::milliseconds{500}};
+    static constexpr counter_type normal_period{std::chrono::seconds{1}};
 
-// NOLINTEND(*-magic-numbers)
+    /// @brief Скважность и период состояния error.
+    static constexpr counter_type error_duty{std::chrono::milliseconds{50}};
+    static constexpr counter_type error_period{std::chrono::milliseconds{100}};
+
+    /// @brief Скважность (вспышка) и период состояния blinker.
+    static constexpr counter_type blinker_duty{std::chrono::milliseconds{50}};
+    static constexpr counter_type blinker_period{
+        std::chrono::milliseconds{950}};
+
+    // NOLINTEND(*-magic-numbers)
+
+    auto get_mutex_ref() const -> std::remove_pointer_t<mutex_type> &
+    {
+        if constexpr(std::is_pointer_v<decltype(mutex_)>)
+        {
+            assert(mutex_);
+            return *mutex_;
+        }
+        else
+        {
+            return mutex_;
+        }
+    }
+
+    /// @brief Статическое состояние: светодиод включен, таймеры остановлены.
+    void enabled_state() {}
+
+    /// @brief Вход в состояние enabled.
+    void set_enabled_state()
+    {
+        duty_.stop();
+        period_.stop();
+
+        led_.enable();
+    }
+
+    // -------------------------------------------------------------------------
+
+    /// @brief Статическое состояние: светодиод выключен, таймеры
+    /// остановлены.
+    void disabled_state() {}
+
+    /// @brief Вход в состояние disabled.
+    void set_disabled_state()
+    {
+        duty_.stop();
+        period_.stop();
+
+        led_.disable();
+    }
+
+    // -------------------------------------------------------------------------
+
+    /// @brief Обновление мигающего состояния по паре таймеров duty/period.
+    /// @details
+    /// По истечении полного периода цикл перезапускается: светодиод
+    /// включается, оба таймера запускаются заново. По истечении только
+    /// скважности светодиод гасится. Между истечением duty и period
+    /// disable() вызывается на каждом run(); повторные записи в GPIO
+    /// безвредны (аналогично arming_delay_state() в karavan::tablet_blinker).
+    void blink_state()
+    {
+        if(duty_.is_elapsed() && period_.is_elapsed())
+        {
+            const auto lock = stv::lock_guard{get_mutex_ref()};
+            duty_.set_delay(current_duty_);
+            period_.set_delay(current_period_);
+            led_.enable();
+        }
+        else if(duty_.is_elapsed() && !period_.is_elapsed())
+        {
+            led_.disable();
+        }
+    }
+
+    /// @brief Вход в мигающее состояние с заданной скважностью и периодом.
+    /// @details Зажигает светодиод и запускает оба таймера: светодиод горит
+    /// от входа в состояние до истечения duty.
+    void start_blink_state(
+        const counter_type &duty, const counter_type &period)
+    {
+        current_duty_   = duty;
+        current_period_ = period;
+
+        assert(duty_.can_set_delay(duty));
+        assert(period_.can_set_delay(period));
+        duty_.set_delay(duty);
+        period_.set_delay(period);
+
+        led_.enable();
+    }
+
+    /// @brief Вход в состояние normal.
+    void set_normal_state() { start_blink_state(normal_duty, normal_period); }
+
+    /// @brief Вход в состояние error.
+    void set_error_state() { start_blink_state(error_duty, error_period); }
+
+    /// @brief Вход в состояние blinker.
+    void set_blinker_state()
+    { start_blink_state(blinker_duty, blinker_period); }
+
+    /// @brief Формирует таблицу диспетчеризации состояний индикации.
+    /// @details Индексация выполняется по значению перечисления
+    /// status_led_state (а не по порядку следования элементов).
+    /// @note Определён после объявления всех обработчиков состояний.
+    [[nodiscard]] static consteval auto make_state_dispatch()
+        -> state_dispatch_table
+    {
+        using enum status_led_state;
+
+        // Таблица собирается через constexpr-локаль, чтобы static_assert
+        // проверки полноты можно было разместить рядом с её заполнением.
+        constexpr auto dispatch = [] {
+            state_dispatch_table table{};
+
+            // Присваивание обработчиков через лямбду: маркер заполнения
+            // устанавливается тем же вызовом, что и запись обработчиков,
+            // поэтому список состояний остаётся единственным.
+            const auto assign_entry = [&table](status_led_state     state,
+                                               state_dispatch_entry entry) {
+                const auto idx        = static_cast<std::size_t>(state);
+                table.entries.at(idx) = entry;
+                table.is_entry_assigned.at(idx) = true;
+            };
+
+            assign_entry(enabled,
+                         {
+                             .set_state = &status_led::set_enabled_state,
+                             .run_state = &status_led::enabled_state,
+                         });
+            assign_entry(disabled,
+                         {
+                             .set_state = &status_led::set_disabled_state,
+                             .run_state = &status_led::disabled_state,
+                         });
+            assign_entry(normal, {
+                                     .set_state = &status_led::set_normal_state,
+                                     .run_state = &status_led::blink_state,
+                                 });
+            assign_entry(error, {
+                                    .set_state = &status_led::set_error_state,
+                                    .run_state = &status_led::blink_state,
+                                });
+            assign_entry(blinker,
+                         {
+                             .set_state = &status_led::set_blinker_state,
+                             .run_state = &status_led::blink_state,
+                         });
+
+            return table;
+        }();
+
+        // Компиляционная проверка полноты таблицы диспетчеризации.
+        // Гарантирует, что для каждого состояния status_led_state заданы обе
+        // функции-обработчика (вход в состояние и обновление): пропущенное
+        // состояние оставило бы в таблице nullptr, и std::invoke() в
+        // set_state()/run() привёл бы к неопределённому поведению. Проверка
+        // выполняется через маркеры, т.к. значение указателя-на-метод нельзя
+        // прочитать в константном выражении (не поддерживается GCC).
+        static_assert(
+            std::ranges::all_of(dispatch.is_entry_assigned, std::identity{}),
+            "The state dispatch table contains a state "
+            "without a handler");
+
+        // Компиляционная проверка соответствия размера таблицы диспетчеризации
+        // количеству состояний: индексация выполняется по значению
+        // status_led_state, поэтому таблица должна содержать ровно по одному
+        // элементу на каждое состояние.
+        static_assert(dispatch.entries.size()
+                          == dispatch.is_entry_assigned.size(),
+                      "The state dispatch table size "
+                      "does not match the number of states");
+
+        return dispatch;
+    }
+
+    /// @brief Таблица диспетчеризации состояний индикации с маркерами
+    /// заполнения.
+    static constexpr auto k_dispatch = make_state_dispatch();
+
+    /// @brief Таблица диспетчеризации состояний индикации.
+    /// @details Содержит пару обработчиков (вход в состояние и периодическое
+    /// обновление) для каждого значения status_led_state.
+    static constexpr const auto &k_state_dispatch = k_dispatch.entries;
+
+    // -------------------------------------------------------------------------
+
+  public:
+    /// @brief Конструирует экземпляр контроллера индикации.
+    /// @param[in] setup Структура инициализации с указателями на зависимости.
+    /// @details
+    /// Если указатель на светодиод равен nullptr, используется внутренняя
+    /// заглушка led_default_api. Корректно инициализированный экземпляр
+    /// (operator bool() == true) сразу входит в состояние normal.
+    ///
+    /// @code
+    /// stv::status_led_setup<runtime_type> setup;
+    /// setup.led     = &led_impl;
+    /// setup.runtime = &runtime;
+    ///
+    /// stv::status_led blinker{setup};
+    /// assert(blinker);
+    /// @endcode
+    explicit status_led(
+        const setup_type &setup):
+        led_{(setup.led != nullptr) ? *setup.led : led_default},
+        is_led_valid_{setup.led != nullptr},
+        duty_{
+            deadline_setup{
+                .runtime                   = setup.runtime,
+                .is_elapsed_if_not_started = true,
+            },
+        },
+        period_{
+            deadline_setup{
+                .runtime                   = setup.runtime,
+                .is_elapsed_if_not_started = true,
+            },
+        },
+        current_duty_{normal_duty},
+        current_period_{normal_period}
+    {
+        if constexpr(std::is_pointer_v<decltype(mutex_)>)
+        {
+            mutex_ = setup.mutex;
+        }
+
+        if(*this)
+        {
+            set_state(status_led_state::normal);
+        }
+    }
+
+    /// @brief Проверяет корректность инициализации экземпляра.
+    /// @return true если передан реальный светодиод (не заглушка) и оба
+    /// таймера валидны (runtime ненулевой).
+    ///
+    /// @code
+    /// stv::status_led blinker{setup};
+    /// if (blinker) {
+    ///     // Экземпляр готов к работе
+    /// }
+    /// @endcode
+    explicit operator bool() const
+    {
+        return stv::all_true(is_led_valid_, static_cast<bool>(duty_),
+                             static_cast<bool>(period_));
+    }
+
+    /// @brief Возвращает текущий режим индикации.
+    /// @return Текущее состояние из перечисления status_led_state.
+    /// @note При использовании мьютекса операция защищена блокировкой.
+    [[nodiscard]] auto get_state() const -> status_led_state
+    {
+        const auto lock = stv::lock_guard{get_mutex_ref()};
+        return state_;
+    }
+
+    /// @brief Переключает режим световой индикации.
+    /// @param[in] new_state Новый режим индикации.
+    /// @details
+    /// При смене состояния выполняется соответствующий обработчик входа,
+    /// который настраивает таймеры и начальное состояние светодиода.
+    /// Повторная установка того же состояния — no-op без сброса фазы
+    /// мигания. Если передано значение вне допустимого диапазона
+    /// (status_led_state::max или больше), состояние не изменяется.
+    ///
+    /// @code
+    /// blinker.set_state(stv::status_led_state::error);
+    /// blinker.set_state(stv::status_led_state::blinker);
+    /// @endcode
+    void set_state(
+        status_led_state new_state)
+    {
+        if(new_state == get_state())
+        {
+            return;
+        }
+
+        const auto idx = static_cast<std::size_t>(new_state);
+        if(idx >= k_states_count)
+        {
+            // Значение вне допустимого диапазона: состояние не меняем.
+            assert(idx < k_states_count);
+            return;
+        }
+
+        const auto lock = stv::lock_guard{get_mutex_ref()};
+        state_          = new_state;
+
+        // Вызов обработчика входа в состояние, который соответствует
+        // установленному состоянию.
+        std::invoke(k_state_dispatch.at(idx).set_state, *this);
+    }
+
+    /// @brief Обновляет состояние светодиода в соответствии с текущим
+    /// режимом.
+    /// @details
+    /// Должен вызываться периодически из главного цикла или callback-таймера
+    /// (типичный период 50-100 мс). Внутри метода выполняется dispatch по
+    /// таблице обработчиков состояний.
+    ///
+    /// @code
+    /// // run() вызывается автоматически таймером каждые 50 мс.
+    /// blinker.run();
+    /// @endcode
+    void run()
+    {
+        const auto idx = static_cast<std::size_t>(state_);
+
+        // Значение состояния задается через set_state() внутри которого уже
+        // присутствует проверка значения индекса на допустимый диапазон.
+        assert(idx < k_state_dispatch.size());
+
+        // Вызов обработчика обновления состояния, который соответствует
+        // установленному состоянию.
+        std::invoke(k_state_dispatch.at(idx).run_state, *this);
+    }
+};
 
 } // namespace stv
 
