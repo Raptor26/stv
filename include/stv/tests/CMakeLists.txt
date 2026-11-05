@@ -15,7 +15,8 @@ add_executable(
   test_quaternion.cpp
   test_utils.cpp
   test_critical.cpp
-  test_while_timeout.cpp)
+  test_while_timeout.cpp
+  test_status_led.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE Catch2::Catch2WithMain
                                               FakeIt::FakeIt-catch stv::stv)
