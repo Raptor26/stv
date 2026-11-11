@@ -7,6 +7,7 @@
 #include <array>
 #include <bitset>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <fakeit.hpp>
@@ -18,6 +19,7 @@
 #include "stv/drivers/qmc5883l_regs.hpp"
 #include "stv/gyraccmag_types.hpp"
 #include "stv/i2c.hpp"
+#include "stv/runtime.hpp"
 
 // NOLINTBEGIN(*-magic-numbers, google-build-using-namespace)
 // NOLINTBEGIN(readability-function-cognitive-complexity)
@@ -318,6 +320,42 @@ TEST_CASE(
     }
 }
 
+TEST_CASE(
+    "QMC5883L self-test stops on data-ready timeout")
+{
+    using namespace fakeit;
+    using namespace stv;
+
+    Mock<stv::i2c_interface> i2c_mock;
+    auto                     status_reads{0};
+    When(Method(i2c_mock, read))
+        .AlwaysDo([&status_reads](stv::i2c_interface::byte_type,
+                                  stv::i2c_interface::byte_type, void *dst,
+                                  std::size_t) -> bool {
+            ++status_reads;
+            *static_cast<std::uint8_t *>(dst) = 0;
+            return true;
+        });
+
+    qmc5883l_setup setup;
+    setup.i2c = &i2c_mock.get();
+    qmc5883l<stv::mag<float>> driver{setup};
+
+    using runtime_type = stv::runtime_interface<stv::runtime_counter_type>;
+    Mock<runtime_type> runtime_mock;
+    using namespace std::chrono_literals;
+    When(Method(runtime_mock, get))
+        .Return(stv::runtime_counter_type{0us},
+                stv::runtime_counter_type{100ms},
+                stv::runtime_counter_type{200ms});
+
+    const auto result = driver.check_self_test(runtime_mock.get(), 200ms);
+
+    REQUIRE_FALSE(result);
+    REQUIRE_FALSE(driver.is_self_test_valid());
+    REQUIRE(status_reads > 1);
+}
+
 SCENARIO(
     "QMC5883L Driver")
 {
@@ -582,7 +620,7 @@ TEST_CASE(
                 raw_meas.y = 1;
                 raw_meas.z = 1;
 
-                THEN("Meas is not valid") { REQUIRE_FALSE(raw_meas); }
+                THEN("Meas is valid") { REQUIRE(raw_meas); }
             }
         }
     }

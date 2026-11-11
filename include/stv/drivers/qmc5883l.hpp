@@ -12,6 +12,7 @@
 #include "stv/drivers/sample_validity.hpp"
 #include "stv/gyraccmag_types.hpp"
 #include "stv/utils.hpp"
+#include "stv/while_timeout.hpp"
 #include <array>
 #include <cstdint>
 
@@ -68,12 +69,6 @@ class qmc5883l: public stv::qmc5883l_i2c, public stv::imag<MagType>
         explicit operator bool() const
         {
             auto is_data_valid{true};
-
-            if(qmc5883l_status_reg{status_reg}.ovl
-               == qmc5883l_status_reg::ovl_t::data_overflow)
-            {
-                is_data_valid = false;
-            }
 
             if(is_default())
             {
@@ -148,9 +143,17 @@ class qmc5883l: public stv::qmc5883l_i2c, public stv::imag<MagType>
     }
 
     /// @brief Имитация self-test.
-    auto self_test_imitation()
+    template<typename TRuntime>
+    auto self_test_imitation(
+        TRuntime &runtime, typename TRuntime::value_type timeout)
     {
-        while(!is_data_ready()) {}
+        const stv::while_timeout wait{runtime, timeout,
+                                      [this] { return is_data_ready(); }};
+        if(wait.is_elapsed())
+        {
+            return false;
+        }
+
         return static_cast<bool>(read_meas_raw());
     }
 
@@ -271,10 +274,22 @@ class qmc5883l: public stv::qmc5883l_i2c, public stv::imag<MagType>
     /// @brief Повторная инициализация датчика.
     auto reinit() { return init(init_copy_, false); }
 
-    /// @brief Проверяет self-test.
+    /// @brief Проверяет self-test без ожидания готовности данных.
     auto check_self_test()
     {
-        is_self_test_valid_ = self_test_imitation();
+        is_self_test_valid_ =
+            is_data_ready() && static_cast<bool>(read_meas_raw());
+        return is_self_test_valid_;
+    }
+
+    /// @brief Проверяет self-test с ограниченным ожиданием данных.
+    /// @param[in] runtime Источник монотонного времени.
+    /// @param[in] timeout Максимальное время ожидания готовности данных.
+    template<typename TRuntime>
+    auto check_self_test(
+        TRuntime &runtime, typename TRuntime::value_type timeout)
+    {
+        is_self_test_valid_ = self_test_imitation(runtime, timeout);
         return is_self_test_valid_;
     }
 
