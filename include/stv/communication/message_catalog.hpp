@@ -67,7 +67,9 @@
 ///     диспетчеров и без ручных проверок размера полезной нагрузки в
 ///     обработчиках. Дубликат
 ///     идентификатора сообщения в списке ловится static_assert на этапе
-///     компиляции.
+///     компиляции. Отсутствующая специализация message_traits у типа списка
+///     ловится отдельным static_assert с инструктажем раньше служебных
+///     проверок сборщика (см. catalog_detail::require_message_traits()).
 ///
 /// SEE ALSO
 ///     type_list.hpp (type_list и constexpr-хелперы списков типов),
@@ -123,6 +125,22 @@ namespace catalog_detail {
 template<typename List>
 using catalog_key_t = std::remove_const_t<
     decltype(stv::message_traits<stv::type_list_element_t<0U, List>>::msg_id)>;
+
+/// @brief Человекочитаемая проверка регистрации типа сообщения.
+///
+/// @details static_assert с инструктажем вместо сырой ошибки «incomplete
+///     type» из fold-выражений сборщика каталога: хелпер инстанцируется
+///     отдельно для каждого типа списка, имя незарегистрированного типа
+///     видно в заметках инстанцирования компилятора.
+template<typename T>
+consteval auto require_message_traits() -> void
+{
+    static_assert(has_message_traits<T>,
+                  "No stv::message_traits<T> specialization is defined for "
+                  "this message type. "
+                  "Add it in namespace stv next to the message structure with "
+                  "msg_id and min_pload_size_bytes.");
+}
 
 /// @brief Считает типы списка с заданным идентификатором сообщения.
 ///
@@ -313,11 +331,20 @@ constexpr auto resolve_handler() -> stvlink_message_handler_fnc_type
 /// нагрузки: stv/communication/tests/demo_messages.hpp.
 template<typename List>
 consteval auto make_message_catalog()
-    -> std::array<message_catalog_entry<catalog_detail::catalog_key_t<List>>,
-                  type_list_size_v<List>>
 {
-    using key           = catalog_detail::catalog_key_t<List>;
     constexpr auto size = type_list_size_v<List>;
+
+    // Ранняя человекочитаемая проверка регистрации каждого типа списка.
+    // Обязана идти раньше вычисления catalog_key_t и чтения полей traits
+    // проверками ниже; возвращаемый тип намеренно выводится (auto), чтобы
+    // сигнатура не обходила эту проверку сырой ошибкой.
+    [&]<std::size_t... Is>(std::index_sequence<Is...>) {
+        (catalog_detail::require_message_traits<
+             type_list_element_t<Is, List>>(),
+         ...);
+    }(std::make_index_sequence<size>{});
+
+    using key = catalog_detail::catalog_key_t<List>;
 
     static_assert(
         []<std::size_t... Is>(std::index_sequence<Is...>) {
