@@ -970,7 +970,24 @@ class serial_parser: virtual private stv::non_movable_non_copyable
         // Динамическое выделение памяти с идиомой RAII.
         container_type msg{expect_total_message_size};
 
-        const auto     peek_bytes = lwrb_->peek(
+        if(msg.data() == nullptr)
+        {
+            // Память под кадр не выделена (например, исчерпана
+            // ограниченная арена аллокатора очереди): без обработки
+            // run() бесконечно повторял бы тот же кадр. Кадр
+            // пропускается целиком, потребитель получает диагностику
+            // потери через обратный вызов on_frame_dropped.
+            lwrb_->skip(expect_total_message_size, is_isr);
+            if(on_frame_dropped_.is_valid())
+            {
+                on_frame_dropped_(selected_decorator_idx_);
+            }
+            set_state(states::start_frame_and_size);
+            set_frame_selection(frame_selection{decorators_count, 0});
+            return;
+        }
+
+        const auto peek_bytes = lwrb_->peek(
             typename lwrb_base_type::container_type{
                 msg.data(),
                 msg.size_bytes(),
