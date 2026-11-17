@@ -257,7 +257,10 @@ class mmc3630kj: public stv::mmc3630kj_i2c, public stv::imag<MagType>
         if(is_self_test_valid)
         {
             const stv::while_timeout wait{
-                runtime, timeout, [this] { return is_new_data_ready(); }};
+                runtime,
+                timeout,
+                [this] { return is_new_data_ready(); },
+            };
             is_self_test_valid = !wait.is_elapsed();
         }
 

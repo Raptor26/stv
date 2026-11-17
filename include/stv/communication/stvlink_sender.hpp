@@ -217,6 +217,7 @@ class stvlink_sender
             static_cast<decltype(start_frame->frame_size)>(
                 total.size_bytes() - stvlink_parser::header_size());
 
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto *header = reinterpret_cast<message_header_t *>(
             dst + stvlink_parser::header_size());
         header->dst_id = setup_.dst_id;

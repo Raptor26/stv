@@ -147,8 +147,11 @@ class qmc5883l: public stv::qmc5883l_i2c, public stv::imag<MagType>
     auto self_test_imitation(
         TRuntime &runtime, typename TRuntime::value_type timeout)
     {
-        const stv::while_timeout wait{runtime, timeout,
-                                      [this] { return is_data_ready(); }};
+        const stv::while_timeout wait{
+            runtime,
+            timeout,
+            [this] { return is_data_ready(); },
+        };
         if(wait.is_elapsed())
         {
             return false;

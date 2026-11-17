@@ -212,7 +212,7 @@ class moving_average_base
     using container_type = gsl::span<value_type>;
 
 #ifdef UNIT_TEST_ENABLE
-  public:
+
 #else
   private:
 #endif

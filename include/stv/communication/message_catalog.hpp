@@ -367,18 +367,15 @@ consteval auto make_message_catalog()
         }(std::make_index_sequence<size>{}),
         "message ids in the list must be unique");
 
-    std::array<message_catalog_entry<key>, size> result{};
-    [&result]<std::size_t... Is>(std::index_sequence<Is...>) {
-        ((result[Is] =
-              message_catalog_entry<key>{
-                  .id = message_traits<type_list_element_t<Is, List>>::msg_id,
-                  .min_pload_size_bytes = message_traits<
-                      type_list_element_t<Is, List>>::min_pload_size_bytes,
-              }),
-         ...);
+    return []<std::size_t... Is>(std::index_sequence<Is...>) {
+        return std::array<message_catalog_entry<key>, size>{
+            message_catalog_entry<key>{
+                .id = message_traits<type_list_element_t<Is, List>>::msg_id,
+                .min_pload_size_bytes = message_traits<
+                    type_list_element_t<Is, List>>::min_pload_size_bytes,
+            }...,
+        };
     }(std::make_index_sequence<size>{});
-
-    return result;
 }
 
 /// @brief Возвращает массив идентификаторов сообщений каталога.
@@ -411,14 +408,12 @@ constexpr auto catalog_message_ids(
     using key = std::remove_const_t<
         decltype(std::declval<typename Catalog::value_type>().id)>;
 
-    std::array<key, std::tuple_size_v<Catalog>> result{};
-    for(std::size_t i = 0U; i < catalog.size(); ++i)
-    {
-        gsl::at(result, static_cast<gsl::index>(i)) =
-            gsl::at(catalog, static_cast<gsl::index>(i)).id;
-    }
-
-    return result;
+    return std::apply(
+        [](const auto &...entries)
+            -> std::array<key, std::tuple_size_v<Catalog>> {
+            return {entries.id...};
+        },
+        catalog);
 }
 
 /// @brief Проверяет, что порядок типов списка совпадает с порядком

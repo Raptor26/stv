@@ -274,7 +274,8 @@ class callback_timer_context: public TBase
     typename callback_timer_type::callback_type delegate_{
         callback_timer_type::callback_type::template create<base_type,
                                                             &base_type::run>(
-            *this)};
+            *this),
+    };
 
     /// @brief Идентификатор таймера.
     etl::timer::id::type id_{etl::timer::id::NO_TIMER};
