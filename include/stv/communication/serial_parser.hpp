@@ -659,7 +659,6 @@ class serial_parser: virtual private stv::non_movable_non_copyable
                || ...);
     }
 
-  private:
     /// @brief Формирует массив указателей на очереди из кортежа
     ///     типизированных связок @ref parsed_queue.
     ///
