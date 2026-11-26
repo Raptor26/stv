@@ -17,6 +17,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 
 include(property.cmake)
+include(utf8_manifest.cmake)
 
 add_subdirectory(third_party/GSL SYSTEM)
 add_subdirectory(third_party/etl SYSTEM)
