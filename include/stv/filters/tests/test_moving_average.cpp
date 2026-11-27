@@ -313,12 +313,6 @@ TEMPLATE_PRODUCT_TEST_CASE(
         {
             auto src_buffer_span = src_average.buffer_;
 
-            // Адреса членов источника запоминаются до move: обращение к
-            // перемещённому объекту ловится clang-tidy
-            // (bugprone-use-after-move, hicpp-invalid-access-moved).
-            auto *src_buffer_addr = std::addressof(src_average.buffer_);
-            auto *src_mutex_addr  = std::addressof(src_average.mutex_);
-
             moving_average<TBase, window_width> dst_average{
                 std::move(src_average),
             };
@@ -326,8 +320,12 @@ TEMPLATE_PRODUCT_TEST_CASE(
             THEN("<buffer> from <dst_average> should point to new memory "
                  "address")
             {
-                REQUIRE(std::addressof(dst_average.buffer_) != src_buffer_addr);
-                REQUIRE(std::addressof(dst_average.mutex_) != src_mutex_addr);
+                REQUIRE(std::addressof(dst_average.buffer_)
+                        // берётся только адрес
+                        // NOLINTNEXTLINE(bugprone-use-after-move)
+                        != std::addressof(src_average.buffer_));
+                REQUIRE(std::addressof(dst_average.mutex_)
+                        != std::addressof(src_average.mutex_));
             }
 
             AND_THEN("<buffer> from <dst_average> should have all values from "
@@ -348,12 +346,7 @@ TEMPLATE_PRODUCT_TEST_CASE(
                 (void)filtered;
             }
 
-            auto src_buffer_span = src.buffer_;
-
-            // Адрес буфера источника запоминается до move: обращение к
-            // перемещённому объекту ловится clang-tidy
-            // (bugprone-use-after-move, hicpp-invalid-access-moved).
-            auto *src_buffer_addr = std::addressof(src.buffer_);
+            auto                                src_buffer_span = src.buffer_;
 
             moving_average<TBase, window_width> dst_average{attr};
 
@@ -361,7 +354,12 @@ TEMPLATE_PRODUCT_TEST_CASE(
 
             THEN("<buffer> from <dst_average> should point to new memory "
                  "address")
-            { REQUIRE(std::addressof(dst_average.buffer_) != src_buffer_addr); }
+            {
+                REQUIRE(std::addressof(dst_average.buffer_)
+                        // берётся только адрес
+                        // NOLINTNEXTLINE(bugprone-use-after-move)
+                        != std::addressof(src.buffer_));
+            }
 
             AND_THEN("<buffer> from <dst_average> should have all values from "
                      "<src> object")

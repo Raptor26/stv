@@ -79,6 +79,41 @@ class custom_allocator
 } // namespace
 
 TEST_CASE(
+    "Serial parser reset discards an incomplete previous frame",
+    "[stv][communication]")
+{
+    using buffer_type = stv::sim_buff<stv::empty_mutex>;
+    using queue_type  = etl::queue<buffer_type, 2>;
+    using ring_base   = stv::lwrb_base<stv::lwrb_setup<stv::empty_mutex>>;
+    queue_type                output;
+    queue_type                encoded;
+    stv::lwrb<ring_base, 128> ring{stv::lwrb_setup<stv::empty_mutex>{}};
+    auto                      sender =
+        stv::make_serial_message_buffer(encoded, stv::stvlink_sender{});
+    {
+        const auto message = sender.request("fresh");
+        REQUIRE(message);
+    }
+    const auto frame = encoded.front();
+    REQUIRE(ring.write(frame.data(), 4U) == 4U);
+
+    stv::serial_parser_setup<ring_base, queue_type, stv::empty_mutex,
+                             stv::stvlink_parser>
+        setup;
+    setup.lwrb = &ring;
+    setup.set_queue<stv::stvlink_parser>(output);
+    auto parser =
+        stv::make_serial_parser<decltype(setup), stv::stvlink_parser>(setup);
+    REQUIRE(parser.run() == false);
+
+    ring.reset();
+    parser.reset();
+    REQUIRE(ring.write(frame.data(), frame.size()) == frame.size());
+    REQUIRE(parser.run());
+    REQUIRE(output.size() == 1U);
+}
+
+TEST_CASE(
     "Serial Parser", "[stv][communication]")
 {
     // using custom_allocator = custom_allocator<std::byte>;

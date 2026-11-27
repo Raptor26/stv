@@ -160,7 +160,7 @@ TEST_CASE(
                     std::byte{0xEF}, std::byte{0xBE}, std::byte{0xAD}, std::byte{0xDE},
                     std::byte{0x0D}, std::byte{0xF0}, std::byte{0xED}, std::byte{0xFE},
                     std::byte{0xEF}, std::byte{0xCD}, std::byte{0xAB}, std::byte{0x89},
-    };
+                };
     const auto  pload = std::span{storage}.subspan(1U, sizeof(demo_registers));
 
     const auto *registers = stv::payload_decoder<demo_registers>::view(pload);

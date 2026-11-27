@@ -53,7 +53,9 @@ namespace stv {
 /// все заголовки, полезную нагрузку и хвосты. Наследует конструкторы
 /// от @c std::span<const std::byte>.
 class total_message_span: public std::span<const std::byte>
-{ using std::span<const std::byte>::span; };
+{
+    using std::span<const std::byte>::span;
+};
 
 /// ----------------------------------------------------------------------------
 

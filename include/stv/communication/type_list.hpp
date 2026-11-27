@@ -151,7 +151,8 @@ namespace stv {
 /// using my_list = stv::type_list<my_telemetry, my_command>;
 /// @endcode
 template<typename... Ts>
-struct type_list {};
+struct type_list {
+};
 
 namespace type_list_detail {
 

@@ -753,6 +753,17 @@ class serial_parser: virtual private stv::non_movable_non_copyable
                              are_queues_valid);
     }
 
+    /// @brief Сбрасывает автомат разбора к началу нового кадра.
+    ///
+    /// @details Входной буфер и очереди сообщений принадлежат вызывающему
+    /// коду и не изменяются. Счетчик принятых кадров сохраняется.
+    void reset()
+    {
+        set_state(states::start_frame_and_size);
+        set_frame_selection(frame_selection{decorators_count, 0U});
+        reset_wait_message_ready_timeout();
+    }
+
     /// @brief Выполняет один цикл парсинга потока байт.
     ///
     /// @details

@@ -869,9 +869,7 @@ class crsf_parser
     /// @details Флаг атомарен, чтение допустимо из другого потока. В failsafe
     /// буфер channels() сброшен в нулевые значения; первый валидный кадр 0x16
     /// после failsafe снимает флаг и обновляет каналы.
-    [[nodiscard]]
-    auto is_failsafe() const -> bool
-    { return is_failsafe_.load(); }
+    auto is_failsafe() const -> bool { return is_failsafe_.load(); }
 
     /// @brief Возвращает буферизированные значения каналов управления в
     /// тиках, распакованные из крайнего принятого кадра rc channels packed
@@ -885,9 +883,7 @@ class crsf_parser
     /// Пара is_failsafe() + channels() не является атомарным снимком:
     /// кросс-поточному читателю следует синхронизироваться с задачей
     /// разбора либо копировать данные под внешней блокировкой.
-    [[nodiscard]]
-    auto channels() const -> const crsf_rc_channels &
-    { return channels_; }
+    auto channels() const -> const crsf_rc_channels & { return channels_; }
 
     /// @brief Возвращает значение указанного в ch_numb калана.
     ///
@@ -909,7 +905,6 @@ class crsf_parser
     /// При чтении из другого потока одновременно с run() требуется внешняя
     /// синхронизация. Возвращаемая ссылка указывает на внутренний буфер
     /// (живые данные, а не снимок): содержимое изменяется каждым run().
-    [[nodiscard]]
     auto link_statistics() const -> const crsf_link_statistics &
     { return link_statistics_; }
 
