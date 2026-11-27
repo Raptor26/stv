@@ -50,7 +50,8 @@ auto make_runtime() -> runtime_type
 {
     return runtime_type{runtime_setup_type{
         .increment_period =
-            stv::runtime_counter_type{std::chrono::milliseconds{1}}}};
+            stv::runtime_counter_type{std::chrono::milliseconds{1}},
+    }};
 }
 
 } // namespace
@@ -95,8 +96,8 @@ TEST_CASE(
 TEST_CASE(
     "status_led invalid instance does not crash", "[stv]")
 {
-    fake_led     led;
-    runtime_type runtime{make_runtime()};
+    const fake_led led;
+    runtime_type   runtime{make_runtime()};
 
     // LED не передан: используется внутренняя заглушка, экземпляр невалиден.
     status_led_type blinker{setup_type{.runtime = &runtime}};
@@ -282,12 +283,12 @@ TEST_CASE(
             stv::status_led_setup<runtime_type, std::recursive_mutex>;
         using blinker_with_mutex = stv::status_led<setup_with_mutex>;
 
-        blinker_with_mutex bl{
+        blinker_with_mutex blinker_led{
             setup_with_mutex{.led = &led, .runtime = &runtime}};
-        REQUIRE(bl);
-        bl.set_state(stv::status_led_state::error);
+        REQUIRE(blinker_led);
+        blinker_led.set_state(stv::status_led_state::error);
         advance_ms(runtime, 50U);
-        bl.run();
+        blinker_led.run();
         REQUIRE(led.disable_cnt == 1U);
     }
 
@@ -297,16 +298,17 @@ TEST_CASE(
             stv::status_led_setup<runtime_type, std::recursive_mutex *>;
         using blinker_with_ext_mutex = stv::status_led<setup_with_ext_mutex>;
 
+        // NOLINTNEXTLINE(misc-const-correctness)
         std::recursive_mutex   mutex;
-        blinker_with_ext_mutex bl{setup_with_ext_mutex{
+        blinker_with_ext_mutex blinker_led{setup_with_ext_mutex{
             .led     = &led,
             .runtime = &runtime,
             .mutex   = &mutex,
         }};
-        REQUIRE(bl);
-        bl.set_state(stv::status_led_state::error);
+        REQUIRE(blinker_led);
+        blinker_led.set_state(stv::status_led_state::error);
         advance_ms(runtime, 50U);
-        bl.run();
+        blinker_led.run();
         REQUIRE(led.disable_cnt == 1U);
     }
 }

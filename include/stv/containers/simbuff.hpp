@@ -135,7 +135,7 @@ class sim_buff
     {
         bool is_ready{false};
 
-        if(data_ptr_)
+        if(data_ptr_ != nullptr)
         {
             is_ready = true;
         }

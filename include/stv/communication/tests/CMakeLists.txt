@@ -22,6 +22,7 @@ add_executable(${PROJECT_NAME} test_serial_sender.cpp test_serial_parser.cpp
 target_link_libraries(${PROJECT_NAME} PRIVATE Catch2::Catch2WithMain
                                               FakeIt::FakeIt-catch stv::stv
                                               Threads::Threads)
+stv_enable_utf8_manifest(${PROJECT_NAME})
 catch_discover_tests(${PROJECT_NAME})
 
 stv_add_pedantic_compile_options_and_features(${PROJECT_NAME})

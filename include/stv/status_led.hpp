@@ -312,11 +312,11 @@ class status_led: public stv::non_movable_non_copyable
 
     /// @brief Значение скважности, используемое текущим мигающим
     /// состоянием.
-    counter_type current_duty_;
+    counter_type current_duty_{normal_duty};
 
     /// @brief Значение полного периода, используемое текущим мигающим
     /// состоянием.
-    counter_type current_period_;
+    counter_type current_period_{normal_period};
     // -------------------------------------------------------------------------
 
     status_led_state state_{status_led_state::disabled};
@@ -338,7 +338,8 @@ class status_led: public stv::non_movable_non_copyable
     /// @brief Скважность (вспышка) и период состояния blinker.
     static constexpr counter_type blinker_duty{std::chrono::milliseconds{50}};
     static constexpr counter_type blinker_period{
-        std::chrono::milliseconds{950}};
+        std::chrono::milliseconds{950},
+    };
 
     // NOLINTEND(*-magic-numbers)
 
@@ -409,8 +410,10 @@ class status_led: public stv::non_movable_non_copyable
     /// @brief Вход в мигающее состояние с заданной скважностью и периодом.
     /// @details Зажигает светодиод и запускает оба таймера: светодиод горит
     /// от входа в состояние до истечения duty.
+    // NOLINTBEGIN(bugprone-easily-swappable-parameters)
     void start_blink_state(
         const counter_type &duty, const counter_type &period)
+    // NOLINTEND(bugprone-easily-swappable-parameters)
     {
         current_duty_   = duty;
         current_period_ = period;
@@ -550,9 +553,7 @@ class status_led: public stv::non_movable_non_copyable
                 .runtime                   = setup.runtime,
                 .is_elapsed_if_not_started = true,
             },
-        },
-        current_duty_{normal_duty},
-        current_period_{normal_period}
+        }
     {
         if constexpr(std::is_pointer_v<decltype(mutex_)>)
         {

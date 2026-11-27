@@ -296,8 +296,9 @@ class mavlink_v2_sender
         const auto data_for_crc = total.subspan(len_offset);
         auto       computed_crc = stv::crc16_x25(
             data_for_crc.data(), data_for_crc.size_bytes() - trailer_size());
-        computed_crc =
-            stv::crc16_x25_accumulate(computed_crc, std::byte{*crc_extra});
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+        const std::byte extra{*crc_extra};
+        computed_crc = stv::crc16_x25_accumulate(computed_crc, extra);
 
         std::memcpy(dst, &computed_crc, sizeof(computed_crc));
     }
