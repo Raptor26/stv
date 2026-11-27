@@ -737,6 +737,7 @@ class serial_message_buffer_base:
     /// @return Объект @ref serial_message<char>.
     template<typename... SetupParams>
     auto request(
+        // NOLINTNEXTLINE(cppcoreguidelines-missing-std-forward)
         std::string_view str, SetupParams &&...setup_params)
     {
         return request_impl<decltype(str)::value_type>(

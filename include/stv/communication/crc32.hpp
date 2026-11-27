@@ -42,9 +42,10 @@ namespace stv {
 [[nodiscard]] inline std::uint32_t crc32(
     const std::byte *data, std::size_t length)
 {
-    return etl::crc32_t16{reinterpret_cast<const std::uint8_t *>(data),
-                          reinterpret_cast<const std::uint8_t *>(data)
-                              + length};
+    return etl::crc32_t16{
+        reinterpret_cast<const std::uint8_t *>(data),
+        reinterpret_cast<const std::uint8_t *>(data) + length,
+    };
 }
 
 } // namespace stv

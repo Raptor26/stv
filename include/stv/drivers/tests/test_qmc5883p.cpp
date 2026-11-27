@@ -677,7 +677,7 @@ SCENARIO(
             }
         }
 
-        WHEN("Normalize measurement for ±30 Gs range")
+        WHEN("Normalize measurement for +/-30 Gs range")
         {
             qmc5883p<stv::mag<float>> driver{setup};
             driver.init(setup);

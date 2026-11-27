@@ -144,6 +144,7 @@ class stvlinkv2_sender
             static_cast<decltype(start_frame->frame_size)>(
                 total.size_bytes() - stvlinkv2_parser::header_size());
 
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto *header = reinterpret_cast<message_header_t *>(
             dst + stvlinkv2_parser::header_size());
         header->msg_id = setup_.msg_id;
