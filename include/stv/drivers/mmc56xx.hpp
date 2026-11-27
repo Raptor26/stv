@@ -12,6 +12,7 @@
 #include "stv/drivers/sample_validity.hpp"
 #include "stv/gyraccmag_types.hpp"
 #include "stv/utils.hpp"
+#include "stv/while_timeout.hpp"
 #include <array>
 #include <cstdint>
 
@@ -89,7 +90,7 @@ class mmc56xx: public stv::mmc56xx_i2c, public stv::imag<MagType>
     STV_NO_PADDING_NO_OPTIMIZE_END
 
     /// @brief Структура для хранения необработанных байтов из регистров.
-    KRASLIBS_NO_PADDING_NO_OPTIMIZE_BEGIN
+    STV_NO_PADDING_NO_OPTIMIZE_BEGIN
 
     struct raw_bytes_t {
         std::uint8_t xout0;
@@ -103,11 +104,11 @@ class mmc56xx: public stv::mmc56xx_i2c, public stv::imag<MagType>
         std::uint8_t zout2;
     };
 
-    KRASLIBS_NO_PADDING_NO_OPTIMIZE_END
+    STV_NO_PADDING_NO_OPTIMIZE_END
 
     /// @brief Масштабный коэффициент для приведения измерений к Гаусс.
     /// Для MMC56xx: 16384 LSB/G при 20-bit режиме.
-    static constexpr value_type lsb_per_g_{16384};
+    static constexpr value_type lsb_per_g{16384};
 
     /// @brief Смещение для преобразования 20-битного беззнакового значения в
     /// знаковое.
@@ -134,11 +135,12 @@ class mmc56xx: public stv::mmc56xx_i2c, public stv::imag<MagType>
     static auto convert_raw_axis(
         std::uint8_t out0, std::uint8_t out1, std::uint8_t out2) -> std::int32_t
     {
-        std::int32_t converted = (static_cast<std::uint32_t>(out0) << 12)
-                                 | (static_cast<std::uint32_t>(out1) << 4)
-                                 | (static_cast<std::uint32_t>(out2) >> 4);
+        const std::uint32_t converted =
+            (static_cast<std::uint32_t>(out0) << 12U)
+            | (static_cast<std::uint32_t>(out1) << 4U)
+            | (static_cast<std::uint32_t>(out2) >> 4U);
 
-        return converted - null_field_output;
+        return static_cast<std::int32_t>(converted) - null_field_output;
     }
 
     /// @brief Записывает регистр в память датчика, а затем считывает его и
@@ -198,7 +200,8 @@ class mmc56xx: public stv::mmc56xx_i2c, public stv::imag<MagType>
     {
         auto                              is_detected{false};
         static constexpr mmc56xx_reg_type chip_id_addr{
-            mmc56xx_product_id_reg::addr};
+            mmc56xx_product_id_reg::addr,
+        };
         mmc56xx_reg_type chip_id{0x00};
         const auto       is_success =
             i2c->read(static_cast<stv::i2c_interface::byte_type>(
@@ -271,10 +274,22 @@ class mmc56xx: public stv::mmc56xx_i2c, public stv::imag<MagType>
     /// @brief Повторная инициализация датчика.
     auto reinit() { return init(init_copy_, false); }
 
-    /// @brief Проверяет self-test.
+    /// @brief Проверяет self-test без ожидания готовности данных.
     auto check_self_test()
     {
-        is_self_test_valid_ = self_test_imitation();
+        is_self_test_valid_ =
+            is_data_ready() && static_cast<bool>(read_meas_raw());
+        return is_self_test_valid_;
+    }
+
+    /// @brief Проверяет self-test с ограниченным ожиданием данных.
+    /// @param[in] runtime Источник монотонного времени.
+    /// @param[in] timeout Максимальное время ожидания готовности данных.
+    template<typename TRuntime>
+    auto check_self_test(
+        TRuntime &runtime, typename TRuntime::value_type timeout)
+    {
+        is_self_test_valid_ = self_test_imitation(runtime, timeout);
         return is_self_test_valid_;
     }
 
@@ -284,7 +299,7 @@ class mmc56xx: public stv::mmc56xx_i2c, public stv::imag<MagType>
     /// @brief Возвращает true, если новые данные готовы для чтения.
     auto is_data_ready()
     {
-        auto status_reg = read_status_reg();
+        const auto status_reg = read_status_reg();
         return status_reg.meas_m_done
                == mmc56xx_status_reg::meas_m_done_t::is_done;
     }
@@ -333,10 +348,12 @@ class mmc56xx: public stv::mmc56xx_i2c, public stv::imag<MagType>
     auto normalize(
         const raw_t &raw_meas)
     {
-        return mag_type{static_cast<value_type>(raw_meas.x) / lsb_per_g_,
-                        static_cast<value_type>(raw_meas.y) / lsb_per_g_,
-                        static_cast<value_type>(raw_meas.z) / lsb_per_g_,
-                        timestamp_};
+        return mag_type{
+            static_cast<value_type>(raw_meas.x) / lsb_per_g,
+            static_cast<value_type>(raw_meas.y) / lsb_per_g,
+            static_cast<value_type>(raw_meas.z) / lsb_per_g,
+            timestamp_,
+        };
     }
 
     /// @brief Читает нормализованные данные с магнитометра.
@@ -381,9 +398,20 @@ class mmc56xx: public stv::mmc56xx_i2c, public stv::imag<MagType>
 
   private:
     /// @brief Имитация self-test.
-    auto self_test_imitation()
+    template<typename TRuntime>
+    auto self_test_imitation(
+        TRuntime &runtime, typename TRuntime::value_type timeout)
     {
-        while(!is_data_ready()) {}
+        const stv::while_timeout wait{
+            runtime,
+            timeout,
+            [this] { return is_data_ready(); },
+        };
+        if(wait.is_elapsed())
+        {
+            return false;
+        }
+
         return static_cast<bool>(read_meas_raw());
     }
 };

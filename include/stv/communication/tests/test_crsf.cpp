@@ -252,7 +252,7 @@ SCENARIO(
         // NOLINTEND(readability-trailing-comma)
         const auto data = std::as_bytes(std::span{chars});
 
-        THEN("crc equals crc-8/dvb-s2 check value")
+        THEN("crc equals the crc-8/dvb-s2 check value")
         { REQUIRE(stv::crsf_crc8(data) == 0xBC); }
     }
 
@@ -282,7 +282,7 @@ SCENARIO(
 
 /// @brief Проверяет тестовый helper построения кадров crsf.
 SCENARIO(
-    "Crsf frame building helper", "[stv][communication][crsf]")
+    "crsf frame builder helper", "[stv][communication][crsf]")
 {
     GIVEN("Channels with mid value")
     {
@@ -291,12 +291,12 @@ SCENARIO(
 
         std::array<std::byte, stv::crsf_frame_size_max> buffer{};
 
-        WHEN("Building rc channels packed frame")
+        WHEN("rc channels packed frame is built")
         {
             const std::size_t frame_size =
                 build_rc_channels_frame(buffer, channels);
 
-            THEN("Frame has valid header, size and crc")
+            THEN("Frame has correct header, size and crc")
             {
                 // sync + length + type + 22 байта payload + crc.
                 REQUIRE(frame_size == 26);
@@ -312,7 +312,7 @@ SCENARIO(
         }
     }
 
-    GIVEN("Channels min, max, mid, min and then mid")
+    GIVEN("Channels min, max, mid, min, then mid")
     {
         crsf_test_channels channels{};
         channels.fill(stv::crsf_channel_value_mid);
@@ -323,12 +323,12 @@ SCENARIO(
 
         std::array<std::byte, stv::crsf_frame_size_max> buffer{};
 
-        WHEN("Building rc channels packed frame")
+        WHEN("rc channels packed frame is built")
         {
             const std::size_t frame_size =
                 build_rc_channels_frame(buffer, channels);
 
-            THEN("Channels are packed 11 bits lsb-first")
+            THEN("Channels packed 11-bit lsb-first")
             {
                 REQUIRE(frame_size == 26);
                 // Канал 0 (172 = 0b00010101100): младшие 8 бит.
@@ -365,12 +365,12 @@ SCENARIO(
 
         std::array<std::byte, stv::crsf_frame_size_max> buffer{};
 
-        WHEN("Building link statistics frame")
+        WHEN("link statistics frame is built")
         {
             const std::size_t frame_size =
                 build_link_statistics_frame(buffer, link_statistics);
 
-            THEN("Frame has valid header, payload and crc")
+            THEN("Frame has correct header, payload and crc")
             {
                 // sync + length + type + 10 байт payload + crc.
                 REQUIRE(frame_size == 14);
@@ -397,11 +397,11 @@ SCENARIO(
         }
     }
 
-    GIVEN("Buffer of insufficient size, pre-filled with 0xAA marker")
+    GIVEN("Undersized buffer pre-filled with 0xAA marker")
     {
         constexpr std::byte canary{0xAA};
 
-        WHEN("Building rc channels packed frame")
+        WHEN("rc channels packed frame is built")
         {
             std::array<std::byte, 25> buffer{};
             buffer.fill(canary);
@@ -416,7 +416,7 @@ SCENARIO(
             }
         }
 
-        WHEN("Building link statistics frame")
+        WHEN("link statistics frame is built")
         {
             std::array<std::byte, 13> buffer{};
             buffer.fill(canary);
@@ -435,7 +435,7 @@ SCENARIO(
 
     GIVEN("Buffer exactly the frame size")
     {
-        WHEN("Building rc channels packed frame")
+        WHEN("rc channels packed frame is built")
         {
             std::array<std::byte, 26> buffer{};
 
@@ -448,7 +448,7 @@ SCENARIO(
             }
         }
 
-        WHEN("Building link statistics frame")
+        WHEN("link statistics frame is built")
         {
             std::array<std::byte, 14> buffer{};
 
@@ -463,18 +463,18 @@ SCENARIO(
         }
     }
 
-    GIVEN("Buffer with 0xAA canary beyond frame boundaries")
+    GIVEN("Buffer with 0xAA canary beyond the frame")
     {
         constexpr std::byte canary{0xAA};
 
-        WHEN("Building rc channels packed frame")
+        WHEN("rc channels packed frame is built")
         {
             std::array<std::byte, stv::crsf_frame_size_max> buffer{};
             buffer.fill(canary);
 
             const std::size_t frame_size = build_rc_channels_frame(buffer, {});
 
-            THEN("Bytes beyond frame boundary unchanged")
+            THEN("Bytes beyond the frame are unchanged")
             {
                 REQUIRE(frame_size == 26);
                 REQUIRE(std::ranges::all_of(
@@ -483,7 +483,7 @@ SCENARIO(
             }
         }
 
-        WHEN("Building link statistics frame")
+        WHEN("link statistics frame is built")
         {
             std::array<std::byte, stv::crsf_frame_size_max> buffer{};
             buffer.fill(canary);
@@ -491,7 +491,7 @@ SCENARIO(
             const std::size_t frame_size =
                 build_link_statistics_frame(buffer, {});
 
-            THEN("Bytes beyond frame boundary unchanged")
+            THEN("Bytes beyond the frame are unchanged")
             {
                 REQUIRE(frame_size == 14);
                 REQUIRE(std::ranges::all_of(
@@ -515,7 +515,7 @@ SCENARIO(
 
 /// @brief Один валидный кадр rc channels packed изымается из буфера.
 SCENARIO(
-    "Parser core: single valid frame 0x16", "[stv][communication][crsf]")
+    "Parser core: single valid 0x16 frame", "[stv][communication][crsf]")
 {
     crsf_parser_fixture                             fixture{};
 
@@ -659,7 +659,7 @@ SCENARIO(
 /// @brief Валидный кадр неизвестного типа пропускается и считается
 /// разобранным.
 SCENARIO(
-    "Parser core: unknown type frame", "[stv][communication][crsf]")
+    "Parser core: unknown frame type", "[stv][communication][crsf]")
 {
     crsf_parser_fixture fixture{};
 
@@ -685,7 +685,7 @@ SCENARIO(
 /// @brief Кадр максимального размера (64 байта, frame length = 62) с
 /// валидным crc разбирается полностью.
 SCENARIO(
-    "Parser core: maximum size 64 byte frame", "[stv][communication][crsf]")
+    "Parser core: maximum-size 64-byte frame", "[stv][communication][crsf]")
 {
     crsf_parser_fixture fixture{};
 
@@ -1025,8 +1025,7 @@ SCENARIO(
 /// байт и возвращает управление; неполный заголовок в хвосте ожидает
 /// дозаписи, не крутясь впустую.
 SCENARIO(
-    "Parser core: \"stuck\" buffer of pure garbage",
-    "[stv][communication][crsf]")
+    "Parser core: stuck buffer of pure garbage", "[stv][communication][crsf]")
 {
     crsf_setup_fixture fixture{};
     fixture.setup.max_bytes_per_run = 8U;
@@ -1074,7 +1073,7 @@ SCENARIO(
 
 /// @brief Кадр 0x16 распаковывается в буфер каналов с точными значениями.
 SCENARIO(
-    "Handler 0x16: unpacking various channel values",
+    "Handler 0x16: unpacking of various channel values",
     "[stv][communication][crsf]")
 {
     crsf_parser_fixture fixture{};
@@ -1185,7 +1184,7 @@ SCENARIO(
 SCENARIO(
     "Parser core: short payload with valid crc", "[stv][communication][crsf]")
 {
-    GIVEN("Frame 0x16 with 21 byte payload (1 less than nominal)")
+    GIVEN("0x16 frame with 21 payload bytes (1 less than nominal)")
     {
         crsf_parser_fixture fixture{};
 
@@ -1224,7 +1223,7 @@ SCENARIO(
             }));
     }
 
-    GIVEN("Frame 0x14 with 9 byte payload (1 less than nominal)")
+    GIVEN("0x14 frame with 9 payload bytes (1 less than nominal)")
     {
         crsf_parser_fixture fixture{};
 
@@ -1336,7 +1335,8 @@ SCENARIO(
 /// @brief Кадр 0x14 разбирается в структуру статистики; отрицательные snr
 /// интерпретируются как знаковые.
 SCENARIO(
-    "Handler 0x14: parsing characteristic values", "[stv][communication][crsf]")
+    "Handler 0x14: parsing of characteristic values",
+    "[stv][communication][crsf]")
 {
     crsf_parser_fixture             fixture{};
 
@@ -1458,7 +1458,7 @@ SCENARIO(
 /// @brief Failsafe: валидный кадр 0x16 сбрасывает failsafe и перезапускает
 /// deadline.
 SCENARIO(
-    "Failsafe: frame 0x16 restarts deadline", "[stv][communication][crsf]")
+    "Failsafe: 0x16 frame restarts the deadline", "[stv][communication][crsf]")
 {
     crsf_failsafe_fixture fixture{};
 
@@ -1484,7 +1484,7 @@ SCENARIO(
 /// @brief Failsafe: истечение deadline после кадра 0x16 сбрасывает каналы в
 /// нулевые значения (управление сброшено).
 SCENARIO(
-    "Failsafe: deadline expiration zeroes channels",
+    "Failsafe: deadline expiry zeroes the channels",
     "[stv][communication][crsf]")
 {
     crsf_failsafe_fixture                           fixture{};
@@ -1512,7 +1512,7 @@ SCENARIO(
 /// @brief Failsafe: первый валидный кадр 0x16 после failsafe восстанавливает
 /// прием: failsafe снят, каналы соответствуют новому кадру.
 SCENARIO(
-    "Failsafe: frame 0x16 restores reception", "[stv][communication][crsf]")
+    "Failsafe: recovery by a 0x16 frame", "[stv][communication][crsf]")
 {
     crsf_failsafe_fixture fixture{};
 
@@ -1537,7 +1537,7 @@ SCENARIO(
 /// @brief Failsafe: кадр 0x14 (link statistics, не управляющий) не
 /// перезапускает failsafe deadline.
 SCENARIO(
-    "Failsafe: frame 0x14 does not restart deadline",
+    "Failsafe: 0x14 frame does not restart the deadline",
     "[stv][communication][crsf]")
 {
     crsf_failsafe_fixture fixture{};

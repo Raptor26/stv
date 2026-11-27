@@ -9,14 +9,18 @@ add_executable(
   ${PROJECT_NAME}
   test_deadline_timer.cpp
   test_latch.cpp
+  test_math.cpp
   test_mutex.cpp
   test_runtime.cpp
+  test_quaternion.cpp
   test_utils.cpp
   test_critical.cpp
-  test_while_timeout.cpp)
+  test_while_timeout.cpp
+  test_status_led.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE Catch2::Catch2WithMain
                                               FakeIt::FakeIt-catch stv::stv)
+stv_enable_utf8_manifest(${PROJECT_NAME})
 catch_discover_tests(${PROJECT_NAME})
 
 stv_add_pedantic_compile_options_and_features(${PROJECT_NAME})

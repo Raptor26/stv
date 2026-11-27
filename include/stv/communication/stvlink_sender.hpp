@@ -164,8 +164,8 @@ class stvlink_sender
     STV_NO_PADDING_NO_OPTIMIZE_END
 
     static_assert(sizeof(message_header_t) == 4U,
-                  "message_header_t должен занимать 4 байта согласно "
-                  "формату заголовка сообщения stvlink");
+                  "message_header_t must be 4 bytes according to "
+                  "the stvlink message header format");
 
     /// @brief Конструирует декоратор с заданными параметрами заголовка.
     ///
@@ -217,6 +217,7 @@ class stvlink_sender
             static_cast<decltype(start_frame->frame_size)>(
                 total.size_bytes() - stvlink_parser::header_size());
 
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto *header = reinterpret_cast<message_header_t *>(
             dst + stvlink_parser::header_size());
         header->dst_id = setup_.dst_id;

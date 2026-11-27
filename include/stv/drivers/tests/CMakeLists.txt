@@ -7,11 +7,13 @@ find_package(FakeIt REQUIRED)
 
 add_executable(${PROJECT_NAME} test_mc3479.cpp test_qma6100_regs.cpp
                                test_qma6100.cpp test_mmc3630kj.cpp
-                               test_mmc56xx.cpp test_qmc5883.cpp
-                               test_rm3100.cpp test_qmc5883p.cpp)
+                               test_mmc56xx.cpp test_qmc5883l.cpp
+                               test_rm3100.cpp test_qmc5883p.cpp
+                               test_icm42688p_regs.cpp test_icm42688p.cpp)
 
 target_link_libraries(${PROJECT_NAME} PRIVATE Catch2::Catch2WithMain
                                               FakeIt::FakeIt-catch stv::stv)
+stv_enable_utf8_manifest(${PROJECT_NAME})
 catch_discover_tests(${PROJECT_NAME})
 
 stv_add_pedantic_compile_options_and_features(${PROJECT_NAME})

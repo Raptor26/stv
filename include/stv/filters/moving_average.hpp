@@ -100,6 +100,29 @@
 ///     };
 ///     ```
 ///
+///     Array initialization with identical filters (e.g. for 3 axes):
+///     ```cpp
+///     #include "moving_average.hpp"
+///     #include <array>
+///
+///     constexpr std::uint16_t moving_average_max_window_width{20U};
+///     using moving_average_setup_type =
+///         moving_average_setup<float>;
+///     using moving_average_type =
+///         moving_average<moving_average_base<moving_average_setup_type>,
+///                        moving_average_max_window_width>;
+///
+///     // Each filter is created with the same setup parameters, including
+///     // types with no default constructor.
+///     std::array<moving_average_type, 3U> moving_average_ = [] {
+///         const auto make_filter = [] {
+///             return moving_average_type{moving_average_setup_type{
+///                 .window_width = moving_average_max_window_width}};
+///         };
+///         return std::array{make_filter(), make_filter(), make_filter()};
+///     }();
+///     ```
+///
 ///     See test cases in the test suite for comprehensive usage examples and
 ///     validation tests.
 
@@ -120,11 +143,9 @@
 
 namespace stv {
 
-struct zero_window_width {
-};
+struct zero_window_width {};
 
-struct max_window_width_limit_error {
-};
+struct max_window_width_limit_error {};
 
 /// @brief Параметры фильтра скользящего среднего.
 template<typename T, typename TMutexOrPtr = stv::empty_mutex>
@@ -212,7 +233,7 @@ class moving_average_base
     using container_type = gsl::span<value_type>;
 
 #ifdef UNIT_TEST_ENABLE
-  public:
+
 #else
   private:
 #endif

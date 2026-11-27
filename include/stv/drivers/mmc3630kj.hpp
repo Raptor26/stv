@@ -12,8 +12,10 @@
 #include "stv/drivers/sample_validity.hpp"
 #include "stv/gyraccmag_types.hpp"
 #include "stv/utils.hpp"
+#include "stv/while_timeout.hpp"
 #include <array>
 #include <cstdint>
+#include <utility>
 
 namespace stv {
 
@@ -211,15 +213,36 @@ class mmc3630kj: public stv::mmc3630kj_i2c, public stv::imag<MagType>
                == mmc3630kj_status_reg::meas_m_done_t::finished;
     }
 
-    /// @brief Выполняет проверку self-test.
+    /// @brief Выполняет проверку self-test без ожидания готовности данных.
+    auto check_self_test()
+    {
+        const auto status_reg = read<mmc3630kj_status_reg>();
+        auto       is_self_test_valid =
+            status_reg.otp_rd_done
+                != mmc3630kj_status_reg::otp_rd_done_t::not_able_to_read
+            && is_new_data_ready();
+
+        if(is_self_test_valid)
+        {
+            is_self_test_valid = static_cast<bool>(read_meas_raw());
+        }
+
+        is_self_test_valid_ = is_self_test_valid;
+        return is_self_test_valid_;
+    }
+
+    /// @brief Выполняет проверку self-test с ограниченным ожиданием данных.
     ///
     /// @details Проверяет, что чип успешно прочитал OTP (`otp_rd_done` в
     /// STATUS), ожидает завершения измерения (`is_new_data_ready`), затем
-    /// читает raw данные. Self-test считается пройденным, если OTP
-    /// прочитан и данные корректны.
+    /// читает raw данные.
     ///
+    /// @param[in] runtime Источник монотонного времени.
+    /// @param[in] timeout Максимальное время ожидания готовности данных.
     /// @return true, если self-test пройден успешно.
-    auto check_self_test()
+    template<typename TRuntime>
+    auto check_self_test(
+        TRuntime &runtime, typename TRuntime::value_type timeout)
     {
         auto       is_self_test_valid{true};
 
@@ -233,10 +256,15 @@ class mmc3630kj: public stv::mmc3630kj_i2c, public stv::imag<MagType>
 
         if(is_self_test_valid)
         {
-            while(!is_new_data_ready()) {}
+            const stv::while_timeout wait{
+                runtime,
+                timeout,
+                [this] { return is_new_data_ready(); },
+            };
+            is_self_test_valid = !wait.is_elapsed();
         }
 
-        if(!read_meas_raw())
+        if(is_self_test_valid && !read_meas_raw())
         {
             is_self_test_valid = false;
         }
