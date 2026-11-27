@@ -19,16 +19,14 @@ namespace stv {
 
 /// @brief Тег используется в том случае, если объект использует указатель на
 /// мьютекс.
-struct mutex_ext_tag {
-};
+struct mutex_ext_tag {};
 
 /// @brief Тег используется в том случае, если объект использует собственный
 /// экземпляр мьютекса.
 ///
 /// @note Обычно, именно этот тег вы захотите использовать в большинстве
 /// случаев.
-struct mutex_int_tag {
-};
+struct mutex_int_tag {};
 
 /// @brief Вычисляет тип мьютекса на основе тега. Если тег "mutex_int_tag", то
 /// создается пустой тип, в противном случае выводится указатель на тип TMutex.
@@ -52,13 +50,11 @@ using mutex_type_v =
 
 // Основной шаблон — для всех типов кроме std::array
 template<typename>
-struct is_std_array: std::false_type {
-};
+struct is_std_array: std::false_type {};
 
 // Частичная специализация — только для std::array<T, N>
 template<typename T, std::size_t N>
-struct is_std_array<std::array<T, N>>: std::true_type {
-};
+struct is_std_array<std::array<T, N>>: std::true_type {};
 
 template<typename T>
 inline constexpr bool is_std_array_v = is_std_array<T>::value;
