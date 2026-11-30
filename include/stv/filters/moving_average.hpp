@@ -143,11 +143,9 @@
 
 namespace stv {
 
-struct zero_window_width {
-};
+struct zero_window_width {};
 
-struct max_window_width_limit_error {
-};
+struct max_window_width_limit_error {};
 
 /// @brief Параметры фильтра скользящего среднего.
 template<typename T, typename TMutexOrPtr = stv::empty_mutex>

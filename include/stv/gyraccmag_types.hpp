@@ -22,13 +22,11 @@ concept allowed_sensor_type = std::floating_point<T> || std::integral<T>;
 
 /// @brief Tag to indicate sensor data uses local coordinate frame.
 ///        All real sensors use this frame by default.
-struct local_frame_tag {
-};
+struct local_frame_tag {};
 
 /// @brief Tag to indicate sensor data uses world coordinate frame.
 ///        Useful in simulation models and orientation systems.
-struct world_frame_tag {
-};
+struct world_frame_tag {};
 
 // NOLINTBEGIN(*-special-member-functions)
 

@@ -116,13 +116,11 @@ concept contiguous_container_concept =
 // Шаблонная структура для определения специализации std::span (по умолчанию
 // false)
 template<typename T>
-struct is_span: std::false_type {
-};
+struct is_span: std::false_type {};
 
 // Частичная специализация для std::span<U, Extent>
 template<typename U, std::size_t Extent>
-struct is_span<std::span<U, Extent>>: std::true_type {
-};
+struct is_span<std::span<U, Extent>>: std::true_type {};
 
 // Переменная-помощник (C++17)
 template<typename T>
