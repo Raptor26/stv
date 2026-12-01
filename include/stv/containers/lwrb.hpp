@@ -524,7 +524,7 @@ class lwrb_base:
         std::size_t len, bool is_isr = false)
     {
         const stv::lock_guard critical{get_mutex_ref(), is_isr};
-        return lwrb_advance(&lwrb_, len);
+        return lwrb_advance(&lwrb_, static_cast<lwrb_sz_t>(len));
     }
 
     decltype(auto) get_instance() { return &lwrb_; }
